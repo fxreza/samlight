@@ -56,11 +56,18 @@ def reserve():
 		if _reserved['at'] and snap._state.get('locked'): return True
 		# Only with Red Light as the watched provider: the others write their marks after
 		# network calls, and their widgets keep the old path.
-		if not _local_provider(): return False
-		if not snap.watch_targets(): return False
-		if snap.hold_lock(0):
+		if not _local_provider():
+			_log('not reserved: the watched provider is not Red Light')
+			return False
+		if not snap.watch_targets():
+			_log('not reserved: no stored Next Episodes / In Progress / Recently Watched widget yet')
+			return False
+		# A widget rebuild may hold the lock for a second or two: wait that long for it.
+		if snap.hold_lock(3):
 			_reserved['at'] = time.time()
+			_log('reserved')
 			return True
+		_log('not reserved: another widget rebuild holds the lock')
 	except Exception as error:
 		_log('reserve failed: %s' % error)
 	return False
@@ -80,7 +87,9 @@ def release():
 
 def run(write_threads=()):
 	"""After the stop's writes: rebuild the stored watch widgets into their snapshots, then release."""
-	if not _reserved['at']: return False
+	if not _reserved['at']:
+		_log('skipped: nothing reserved at the stop')
+		return False
 	from modules import widget_snapshot as snap
 	from modules import kodi_utils
 	started = time.time()
@@ -99,7 +108,9 @@ def run(write_threads=()):
 		# Only snapshots this stop made out of date: a stop that saved nothing (the first
 		# seconds of a video) leaves them fresh, and Home replays them as they are.
 		targets = [t for t in snap.watch_targets() if not snap._load(t[0])[1]]
-		if not targets: return False
+		if not targets:
+			_log('skipped: the watch widgets are still current (nothing saved at this stop)')
+			return False
 		# Widgets are external requests by definition; the user may already have opened a
 		# Red Light menu, which must not change how the widget is drawn.
 		kodi_utils.external = lambda: True

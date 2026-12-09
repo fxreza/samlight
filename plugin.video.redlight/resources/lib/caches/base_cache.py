@@ -232,11 +232,17 @@ def clean_databases():
 		% (name, round(float(saved_bytes)/1024/1024, 2), round(float(start_bytes)/1024/1024, 2), round(float(end_bytes)/1024/1024, 2)))
 	return kodi_utils.show_text('Cache Clean Results', text='\n----------------------------------\n'.join(results), font_size='large')
 
+# Caches no widget is built from: clearing them (a rescrape clears both scraper caches) must not
+# rebuild every widget.
+_WIDGET_NEUTRAL_CACHES = ('internal_scrapers', 'external_scrapers', 'easynews_scrape', 'subtitles', 'ai_functions',
+						'pm_cloud', 'rd_cloud', 'ad_cloud', 'oc_cloud', 'tb_cloud', 'folders')
+
 def clear_cache(cache_type, silent=False):
-	try:
-		from modules import widget_snapshot
-		widget_snapshot.invalidate('cache cleared')
-	except: pass
+	if cache_type not in _WIDGET_NEUTRAL_CACHES:
+		try:
+			from modules import widget_snapshot
+			widget_snapshot.invalidate('cache cleared: %s' % cache_type)
+		except: pass
 	def _confirm(): return silent or kodi_utils.confirm_dialog()
 	success = True
 	if cache_type == 'meta':
@@ -361,8 +367,10 @@ def clear_all_cache():
 	if not kodi_utils.confirm_dialog(): return
 	progressDialog = kodi_utils.progress_dialog()
 	line = 'Clearing....[CR]%s'
-	caches = (('meta', 'Meta Cache'), ('ai_functions', 'AI Data Cache'), ('list', 'List Data Cache'), ('main', 'Main Cache'),
-			('tmdb_list', 'TMDb Personal List Cache'), ('imdb', 'IMDb Cache'), ('trakt', 'Trakt Cache'), ('subtitles', 'Subtitles Cache'),
+	# Search history lives in the main cache and survives this (main_cache.delete_all keeps it);
+	# only Clear Search History Cache removes it.
+	caches = (('meta', 'Meta Cache'), ('list', 'List Data Cache'), ('main', 'Main Cache'),
+			('tmdb_list', 'TMDb Personal List Cache'), ('imdb', 'IMDb Cache'), ('subtitles', 'Subtitles Cache'),
 			('external_scrapers', 'External Scrapers Cache'), ('pm_cloud', 'Premiumize Cloud'), ('tb_cloud', 'TorBox Cloud'))
 	for count, cache_type in enumerate(caches, 1):
 		try:

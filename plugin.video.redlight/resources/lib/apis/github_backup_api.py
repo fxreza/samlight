@@ -241,12 +241,24 @@ def delete_contents(cfg, path, message, sha):
 	return True, None
 
 
+# Last listing per URL with its ETag, for the process that asks often (the service). GitHub
+# answers an unchanged listing with 304 and does not count it against the rate limit, so the
+# watched sync can ask every few seconds.
+_listing_cache = {}
+
 def list_contents(cfg, directory=''):
 	"""Names and blob hashes of the files in a directory, as {name: sha}. About a
 	kilobyte for a small repository: the cheap way to ask whether a file changed."""
-	ok, result = _request('GET', _contents_url(cfg, directory).rstrip('/'), cfg, headers=_headers(cfg))
+	url = _contents_url(cfg, directory).rstrip('/')
+	headers, cached = _headers(cfg), _listing_cache.get((url, cfg.get('token')))
+	if cached: headers['If-None-Match'] = cached[0]
+	ok, result = _request('GET', url, cfg, headers=headers)
 	if not ok: return ok, result
+	if result.status_code == 304 and cached: return True, dict(cached[1])
 	try: body = result.json()
 	except Exception: return _fail('error', 'GitHub returned something that is not JSON.')
 	if not isinstance(body, list): return _fail('error', 'Expected a directory listing.')
-	return True, dict((i.get('name'), i.get('sha')) for i in body if i.get('type') == 'file')
+	listing = dict((i.get('name'), i.get('sha')) for i in body if i.get('type') == 'file')
+	etag = result.headers.get('ETag')
+	if etag: _listing_cache[(url, cfg.get('token'))] = (etag, listing)
+	return True, dict(listing)

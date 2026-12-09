@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.13.0.1] - 2026-12-08
+
+- Home widgets only rebuild when what they show changed. Every widget now records which movies and shows it lists. A watched mark, a resume point, Clear Progress, Drop / Undrop, or another device's marks arriving through the watched sync rebuild Next Episodes, In Progress, Recently Watched and only the widgets that list that title; every other widget replays its saved copy at once. Until now each of those rebuilt every widget, one after another (5 to 12 seconds each on a Fire TV), two or three times per stop.
+- Hidden full rebuilds removed: the watched sync writing its status line after each send, a rescrape clearing the scraper caches, and the periodic widget refresh firing ten seconds after any long video stopped each rebuilt every widget. The periodic refresh now waits until nothing has played for 5 minutes and the remote has been idle for 90 seconds.
+- Lists that do not change with the clock (movies, shows, Trakt and TMDb lists) keep their saved copy for up to 3 hours instead of 20 minutes, so a 45-minute episode no longer leaves every widget out of date. Next Episodes, In Progress, Recently Watched and the calendars keep the Widget Snapshot setting. TMDb list syncs rebuild only the list widgets.
+- After a stop Home is up to date in about a second and a half on the Mac: the player brings Next Episodes up to date itself and the others replay. Every reason that step can be skipped is now logged ("Widget prebuild: ..."), as it never ran on the Fire TV.
+- A list opened from Home (Browse Seasons on a widget, say) never waits behind the widget rebuilds.
+- Watched sync is faster: other devices' changes are checked for every 15 seconds while idle (was 60) and every 5 seconds after the remote is picked up (was 10). An unchanged check is answered by GitHub with "not modified", which does not count against the rate limit. A change typically lands on the other device within 3 to 15 seconds; your own changes are sent about 5 seconds after a mark or a stop.
+- New context menu entry Sync Watched Status (right after Mark Watched) runs the watched sync at once and reports the result in a notification. Added to existing saved menus once.
+- Clear All Cache no longer clears search history; only Clear Search History Cache does. Clear Main Cache keeps it too. Trakt and AI Data were removed from the cache menu and from Clear All.
+
 ## [2.12.4.1] - 2026-11-13
 
 - Works on Kodi 22. Every movie, show, season and episode list was empty on Kodi 22 (Trending, search, categories, widgets): Kodi 22 no longer accepts the argument the add-on passed when filling in each item's details (`getVideoInfoTag(True)`), so every item failed and was silently left out. The call no longer passes it, which also works on Kodi 21.

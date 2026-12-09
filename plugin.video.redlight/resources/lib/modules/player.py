@@ -114,6 +114,7 @@ class RedLightPlayer(xbmc.Player):
 				from modules import widget_prebuild
 				widget_prebuild.reserve()
 			except: pass
+		else: ku.logger('Red Light', 'Widget prebuild: not reserved: the stop came outside the playback monitor (%s)' % kind)
 
 	def run(self, url=None, obj=None):
 		ku.hide_busy_dialog()

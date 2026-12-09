@@ -314,6 +314,7 @@ class Movies:
 			if progress:
 				cm_append(['mark_watched', ('[B]Clear Progress[/B]', 'RunPlugin(%s)' % self.build_url({'mode': 'watched_status.erase_bookmark', 'media_type': 'movie',
 											'tmdb_id': tmdb_id, 'refresh': 'true'}))])
+			cm_append(['watched_sync', ('[B]Sync Watched Status[/B]', 'RunPlugin(%s)' % self.build_url({'mode': 'watched_sync.run_quick'}))])
 			if not self.is_external: cm_append(['exit', ('[B]Exit Movie List[/B]', 'RunPlugin(%s)' % self.build_url({'mode': 'navigator.exit_media_menu'}))])
 			if self.is_external:
 				cm.extend([['refresh', ('[B]Refresh Widgets[/B]', 'RunPlugin(%s)' % self.build_url({'mode': 'refresh_widgets'}))],

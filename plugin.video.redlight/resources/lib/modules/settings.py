@@ -1388,7 +1388,7 @@ def rescrape_action_value(action, default='0'):
 
 def cm_enabled():
 	default = 'extras,trailer,options,playback_options,external_scraper_settings,browse_movie_set,browse_seasons,browse_episodes,random_continual,recommended,related,more_like_this,similar,in_trakt_list,' \
-				'mdblist_manager,punchplay_manager,simkl_manager,tmdb_manager,trakt_manager,personal_manager,favorites_manager,drop_tvshow,tmdb_send_lists,mark_watched,unmark_previous_episode,exit,refresh,reload'
+				'mdblist_manager,punchplay_manager,simkl_manager,tmdb_manager,trakt_manager,personal_manager,favorites_manager,drop_tvshow,tmdb_send_lists,mark_watched,watched_sync,unmark_previous_episode,exit,refresh,reload'
 	setting = get_setting('redlight.context_menu.enabled', default)
 	if setting in ('', None, 'noop', '[]'): return default.split(',')
 	return setting.split(',')
@@ -1507,6 +1507,24 @@ def migrate_drop_tvshow_cm_for_upgrade(had_existing_settings):
 		changed = True
 	return changed
 
+def migrate_watched_sync_cm_for_upgrade(had_existing_settings):
+	"""Put Sync Watched Status on an existing saved menu, right after Mark Watched.
+	The flag is a declared setting, so this runs once and a later removal sticks."""
+	if get_setting('redlight.migration.watched_sync_cm_v2130', 'false') == 'true': return False
+	set_setting('migration.watched_sync_cm_v2130', 'true')
+	if not had_existing_settings: return False
+	item, changed = 'watched_sync', False
+	for setting_key in ('context_menu.enabled', 'context_menu.order'):
+		raw = get_setting('redlight.%s' % setting_key, '')
+		if raw in ('', None, 'noop', '[]'): continue
+		parts = [p for p in raw.split(',') if p]
+		if item in parts: continue
+		if 'mark_watched' in parts: parts.insert(parts.index('mark_watched') + 1, item)
+		else: parts.append(item)
+		set_setting(setting_key, ','.join(parts))
+		changed = True
+	return changed
+
 def migrate_send_lists_cm_for_upgrade(had_existing_settings):
 	"""Put Send Lists to TMDb on an existing saved menu, and drop the MDBList entry.
 
@@ -1614,7 +1632,7 @@ def migrate_cm_manager_order_for_upgrade():
 
 def cm_current_order():
 	default = 'extras,trailer,options,playback_options,external_scraper_settings,browse_movie_set,browse_seasons,browse_episodes,random_continual,recommended,related,more_like_this,similar,in_trakt_list,' \
-				'mdblist_manager,punchplay_manager,simkl_manager,tmdb_manager,trakt_manager,personal_manager,favorites_manager,drop_tvshow,tmdb_send_lists,mark_watched,unmark_previous_episode,exit,refresh,reload'
+				'mdblist_manager,punchplay_manager,simkl_manager,tmdb_manager,trakt_manager,personal_manager,favorites_manager,drop_tvshow,tmdb_send_lists,mark_watched,watched_sync,unmark_previous_episode,exit,refresh,reload'
 	setting = get_setting('redlight.context_menu.order', default)
 	if setting in ('', None, 'noop', '[]'): order = default.split(',')
 	else: order = setting.split(',')

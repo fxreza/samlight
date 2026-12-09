@@ -69,7 +69,7 @@ def context_menu_items():
 	{'name': 'TMDb Lists Manager', 'value': 'tmdb_manager'}, {'name': 'TMDb Watchlist', 'value': 'tmdb_watchlist'}, {'name': 'TMDb Favorites', 'value': 'tmdb_favorites'}, {'name': 'Sync with TMDb', 'value': 'tmdb_send_lists'},
 	{'name': 'Trakt Lists Manager', 'value': 'trakt_manager'}, {'name': 'Trakt Watchlist', 'value': 'trakt_watchlist'}, {'name': 'Trakt Library', 'value': 'trakt_collection'},
 	{'name': 'Personal Lists Manager', 'value': 'personal_manager'}, {'name': 'Mona Manager', 'value': 'favorites_manager'}, {'name': 'Drop/Undrop TV Show', 'value': 'drop_tvshow'},
-	{'name': 'Mark Watched/Unwatched', 'value': 'mark_watched'},
+	{'name': 'Mark Watched/Unwatched', 'value': 'mark_watched'}, {'name': 'Sync Watched Status', 'value': 'watched_sync'},
 	{'name': 'Unmark Previous Watched Episode', 'value': 'unmark_previous_episode'}, {'name': 'Exit List', 'value': 'exit'}, {'name': 'Refresh Widgets', 'value': 'refresh'},
 	{'name': 'Reload Widgets', 'value': 'reload'}]
 
@@ -856,10 +856,24 @@ def reload_skin():
 	execute_builtin('ReloadSkin()')
 
 def kodi_refresh():
+	"""Everything may have changed: every widget rebuilds. For a change to particular titles
+	use refresh_for_items, which leaves the unaffected widgets replaying."""
 	widget_snapshot.invalidate('library refresh')
+	refresh_display()
+
+def refresh_display():
+	"""Have Kodi ask again for the open list and the Home widgets, without making any snapshot
+	stale: widgets still current replay at once, the ones marked stale rebuild."""
 	widget_snapshot.clear_playback_end_grace()
 	widget_snapshot.clear_refresh_needed()
 	execute_builtin('UpdateLibrary(video,special://skin/foo)')
+
+def refresh_for_items(ids=(), watch=True, modes=(), reason='', refresh=True):
+	"""A change to some titles: only Next Episodes / In Progress / Recently Watched (watch)
+	and the widgets that list one of ids ('m:<tmdb>' / 't:<tmdb>', see widget_snapshot.item_id)
+	or come from one of modes rebuild."""
+	widget_snapshot.invalidate_items(ids, watch=watch, modes=modes, reason=reason or 'items changed')
+	if refresh: refresh_display()
 
 SHUTTING_DOWN_PROP = 'redlight.shutting_down'
 PROP_AUTOSCRAPE_TOAST_SHOWN = 'redlight.autoscrape_nextep_toast_shown'
@@ -927,8 +941,8 @@ def refresh_after_list_change(in_container=False):
 	if in_container: kodi_refresh()
 	schedule_widget_refresh(silent=True)
 
-def mark_playback_widget_refresh():
-	widget_snapshot.invalidate('playback saved')
+def mark_playback_widget_refresh(ids=()):
+	widget_snapshot.invalidate_items(ids, watch=True, reason='playback saved')
 	try:
 		from time import time
 		set_property(PLAYBACK_WIDGET_REFRESH_PROP, str(time()))
@@ -959,7 +973,7 @@ def mark_listing_started():
 	except:
 		pass
 
-def schedule_playback_widget_refresh():
+def schedule_playback_widget_refresh(ids=()):
 	"""Called once playback's local watched/progress write is done.
 
 	Kodi reloads the home widgets itself whenever Home opens, and that reload normally
@@ -967,7 +981,7 @@ def schedule_playback_widget_refresh():
 	playback_widget_check refreshes only if the widgets were built before the write.
 	"""
 	if service_shutting_down(): return
-	mark_playback_widget_refresh()
+	mark_playback_widget_refresh(ids)
 	widget_snapshot.schedule_refresh_check()
 
 def playback_widget_check():
@@ -996,7 +1010,8 @@ def playback_widget_check():
 		execute_builtin('UpdateLibrary(video,special://skin/foo)')
 		return
 	logger('Red Light', 'Home widgets %s: refreshing once' % ('replayed a stale snapshot' if stale_replayed else 'were built before playback saved'))
-	kodi_refresh()
+	# The save already marked the widgets it touched; the others replay.
+	refresh_display()
 
 def refresh_widgets(silent=False, reload_skin=False, defer_browsing=False):
 	if service_shutting_down(): return

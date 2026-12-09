@@ -432,7 +432,9 @@ class SettingsCache:
 settings_cache = SettingsCache()
 
 # Bookkeeping settings that services write on a timer; they do not change what a widget shows.
-_WIDGET_NEUTRAL_SETTING_PARTS = ('last_run', 'last_sync', 'last_pull', 'last_push', 'expires', 'alert_state', 'token', 'fingerprint', 'etag', 'hash')
+# The watched sync writes its status line after every send: that alone rebuilt every widget.
+_WIDGET_NEUTRAL_SETTING_PARTS = ('last_run', 'last_sync', 'last_pull', 'last_push', 'expires', 'alert_state', 'token', 'fingerprint', 'etag', 'hash',
+								'last_status', 'last_error', 'notified', 'next_daily_clear', 'migrated', 'migration', 'refresh', 'secret', 'session_id', 'account_id')
 
 def _invalidate_widget_snapshots(setting_id):
 	try:
@@ -781,7 +783,7 @@ def sync_settings(params={}):
 		currentsettings['migration.ad_cache_check_removed_v173'] = 'true'
 		if load_properties: settings_cache.set_memory_cache('migration.ad_cache_check_removed_v173', 'true')
 	if currentsettings:
-		from modules.settings import migrate_simkl_context_menu_for_upgrade, migrate_mdblist_context_menu_for_upgrade, migrate_punchplay_context_menu_for_upgrade, migrate_cm_manager_order_for_upgrade, migrate_external_scraper_context_menu_for_upgrade, migrate_send_lists_cm_for_upgrade, migrate_random_continual_cm_for_upgrade, migrate_trailer_cm_for_upgrade, migrate_drop_tvshow_cm_for_upgrade
+		from modules.settings import migrate_simkl_context_menu_for_upgrade, migrate_mdblist_context_menu_for_upgrade, migrate_punchplay_context_menu_for_upgrade, migrate_cm_manager_order_for_upgrade, migrate_external_scraper_context_menu_for_upgrade, migrate_send_lists_cm_for_upgrade, migrate_random_continual_cm_for_upgrade, migrate_trailer_cm_for_upgrade, migrate_drop_tvshow_cm_for_upgrade, migrate_watched_sync_cm_for_upgrade
 		if migrate_simkl_context_menu_for_upgrade(had_existing_settings): migrated = True
 		if migrate_mdblist_context_menu_for_upgrade(had_existing_settings): migrated = True
 		if migrate_punchplay_context_menu_for_upgrade(had_existing_settings): migrated = True
@@ -790,6 +792,7 @@ def sync_settings(params={}):
 		if migrate_random_continual_cm_for_upgrade(had_existing_settings): migrated = True
 		if migrate_trailer_cm_for_upgrade(had_existing_settings): migrated = True
 		if migrate_drop_tvshow_cm_for_upgrade(had_existing_settings): migrated = True
+		if migrate_watched_sync_cm_for_upgrade(had_existing_settings): migrated = True
 		if migrate_cm_manager_order_for_upgrade(): migrated = True
 		if currentsettings.get('migration.my_content_nav_mode_v136') != 'true':
 			try:
@@ -1656,10 +1659,10 @@ def default_settings():
 #==================== Context Menu
 {'setting_id': 'context_menu.enabled', 'setting_type': 'string',
 'setting_default': 'extras,trailer,options,playback_options,external_scraper_settings,browse_movie_set,browse_seasons,browse_episodes,random_continual,recommended,related,more_like_this,similar,in_trakt_list,' \
-'mdblist_manager,punchplay_manager,simkl_manager,tmdb_manager,trakt_manager,personal_manager,favorites_manager,drop_tvshow,tmdb_send_lists,mark_watched,unmark_previous_episode,exit,refresh,reload'},
+'mdblist_manager,punchplay_manager,simkl_manager,tmdb_manager,trakt_manager,personal_manager,favorites_manager,drop_tvshow,tmdb_send_lists,mark_watched,watched_sync,unmark_previous_episode,exit,refresh,reload'},
 {'setting_id': 'context_menu.order', 'setting_type': 'string',
 'setting_default': 'extras,trailer,options,playback_options,external_scraper_settings,browse_movie_set,browse_seasons,browse_episodes,random_continual,recommended,related,more_like_this,similar,in_trakt_list,' \
-'mdblist_manager,punchplay_manager,simkl_manager,tmdb_manager,trakt_manager,personal_manager,favorites_manager,drop_tvshow,tmdb_send_lists,mark_watched,unmark_previous_episode,exit,refresh,reload'},
+'mdblist_manager,punchplay_manager,simkl_manager,tmdb_manager,trakt_manager,personal_manager,favorites_manager,drop_tvshow,tmdb_send_lists,mark_watched,watched_sync,unmark_previous_episode,exit,refresh,reload'},
 
 
 #==================================================================================#
@@ -1787,6 +1790,7 @@ def default_settings():
 {'setting_id': 'migration.external_scraper_slots_v160', 'setting_type': 'boolean', 'setting_default': 'false'},
 {'setting_id': 'migration.cache_check_pm_oc_tb_v129e', 'setting_type': 'boolean', 'setting_default': 'false'},
 {'setting_id': 'migration.ad_cache_check_removed_v173', 'setting_type': 'boolean', 'setting_default': 'false'},
+{'setting_id': 'migration.watched_sync_cm_v2130', 'setting_type': 'boolean', 'setting_default': 'false'},
 {'setting_id': 'migration.my_content_nav_mode_v136', 'setting_type': 'boolean', 'setting_default': 'false'},
 {'setting_id': 'migration.unified_list_sort', 'setting_type': 'boolean', 'setting_default': 'false'},
 #==================== Real Debrid

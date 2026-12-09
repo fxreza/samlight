@@ -349,10 +349,20 @@ def merge(remote_items, pending, local_items, now=None):
 		del merged[key]
 	return merged
 
-def _apply(dbcon, merged, local_items, local_dropped):
-	"""Bring the database in line with the merged picture. Returns how many rows changed."""
+def _touched_id(key):
+	"""Widget title id ('m:<tmdb>' / 't:<tmdb>') of a sync key, for the targeted widget refresh."""
+	parts = key.split(':')
+	if parts[0] == 'p': parts = parts[1:]
+	if len(parts) < 2: return None
+	return ('m:%s' if parts[0] == 'm' else 't:%s') % parts[1]
+
+def _apply(dbcon, merged, local_items, local_dropped, touched=None):
+	"""Bring the database in line with the merged picture. Returns how many rows changed;
+	touched (a set) collects the titles they belong to."""
 	changed = 0
+	if touched is None: touched = set()
 	for key, entry in merged.items():
+		before = changed
 		state = entry[0]
 		stamp = entry[1]
 		title = entry[2] if len(entry) > 2 else ''
@@ -383,9 +393,13 @@ def _apply(dbcon, merged, local_items, local_dropped):
 				changed += 1
 		elif key.startswith('p:'):
 			changed += _apply_progress(dbcon, key, entry, merged, local_items)
+		if changed != before:
+			ident = _touched_id(key)
+			if ident: touched.add(ident)
 	dropped = sorted(int(k[2:]) for k, v in merged.items() if k.startswith('d:') and v[0] == 1)
 	if dropped != sorted(local_dropped):
 		dbcon.execute('INSERT OR REPLACE INTO watched_status VALUES (?, ?, ?)', (HIDDEN_KEY, 'hidden', repr(dropped)))
+		for media_id in set(dropped).symmetric_difference(local_dropped): touched.add('t:%s' % media_id)
 		changed += 1
 	return changed
 
@@ -426,6 +440,15 @@ RETRY_SECONDS = 120
 QUIET_WRITE_SECONDS = 600
 # When the last check ran, in this Kodi session (the state file is not written for every check).
 LAST_CHECK_PROP = 'redlight.watched_sync_last_check'
+# Titles the last sync changed in this database, for the widget refresh that follows it.
+_last_touched = []
+
+def refresh_touched():
+	"""Only Next Episodes / In Progress / Recently Watched and the widgets listing a title the
+	sync changed rebuild; every other widget replays."""
+	from modules import kodi_utils
+	kodi_utils.refresh_for_items(list(_last_touched), watch=True, reason='watched sync: %s title%s' % (
+		len(_last_touched), '' if len(_last_touched) == 1 else 's'))
 
 def last_check():
 	"""Time of the most recent sync or check, from this session or, failing that, the state file."""
@@ -487,6 +510,7 @@ def run_sync(silent=True, reason='timer'):
 		if running and time.time() - float(running) < 300: return 'busy', 'A sync is already running.'
 	except Exception: pass
 	kodi_utils.set_property(RUNNING_PROP, str(time.time()))
+	_last_touched[:] = []
 	dbcon = None
 	try:
 		pending = _take_pending()
@@ -525,7 +549,9 @@ def run_sync(silent=True, reason='timer'):
 				if ok: state['legacy_sha'], state['legacy_updated'] = None, 0
 			local_items, local_dropped = _local_snapshot(dbcon)
 			merged = merge(base_items, pending, local_items)
-			pulled = _apply(dbcon, merged, local_items, local_dropped)
+			touched = set()
+			pulled = _apply(dbcon, merged, local_items, local_dropped, touched)
+			_last_touched[:] = sorted(touched)
 			pushed = sum(1 for k, v in merged.items() if remote_items.get(k) != v)
 			if merged != remote_items:
 				payload = {'v': 1, 'items': merged, 'updated': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'by': _device_name()}
@@ -554,7 +580,7 @@ def run_sync(silent=True, reason='timer'):
 		_write_state(state)
 		set_setting('watched_sync.last_status', 'OK %s' % time.strftime('%d %b %H:%M'))
 		kodi_utils.logger('Watched Sync', '%s (%s)' % (message, reason))
-		if pulled and reason != 'manual': kodi_utils.kodi_refresh()
+		if pulled and reason != 'manual': refresh_touched()
 		return 'success', message
 	except Exception as e:
 		return _fail('error', str(e))
@@ -566,8 +592,9 @@ def run_sync(silent=True, reason='timer'):
 
 # ---------------------------------------------------------------- service and menu entry points
 
-# Seconds between checks for other devices' changes while nothing plays.
-CHECK_SECONDS = 60
+# Seconds between checks for other devices' changes while nothing plays. A check whose
+# answer is unchanged is a 304 from GitHub, free of the rate limit (github_backup_api).
+CHECK_SECONDS = 15
 
 def sync_due(now=None, check_every=CHECK_SECONDS):
 	"""What the service asks every tick. Returns a reason string, or None."""
@@ -601,8 +628,21 @@ def run_now(params=None):
 	kodi_utils.notification('Watched sync started', 3000)
 	status, message = run_sync(silent=False, reason='manual')
 	if status == 'success':
-		kodi_utils.kodi_refresh()
+		if _last_touched: refresh_touched()
 		return kodi_utils.ok_dialog(heading='Watched Sync', text=message)
 	if status == 'busy':
 		return kodi_utils.ok_dialog(heading='Watched Sync', text=message)
 	return kodi_utils.ok_dialog(heading='Watched Sync failed', text=message, scroll=True)
+
+def run_quick(params=None):
+	"""Context menu Sync Watched Status: one click, a notification instead of a dialog."""
+	from modules import kodi_utils
+	if not enabled(): return run_now(params)
+	kodi_utils.notification('Syncing watched status...', 2000)
+	status, message = run_sync(silent=True, reason='manual')
+	if status == 'success':
+		if _last_touched: refresh_touched()
+		return kodi_utils.notification(message, 4000)
+	if status == 'unchanged': return kodi_utils.notification('Watched status is up to date', 3000)
+	if status == 'busy': return kodi_utils.notification('A sync is already running', 3000)
+	return kodi_utils.notification('Watched sync failed: %s' % message, 6000)

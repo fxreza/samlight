@@ -14,11 +14,17 @@ only xbmcgui / xbmcplugin and this module, so it costs the interpreter start
 and little else.
 
 Snapshots are keyed by the full plugin URL. Every snapshot carries the widget
-generation; `invalidate()` bumps it, which makes every snapshot stale at once.
-It is called wherever the addon already asks Kodi to refresh (watched marks,
-progress saves, list membership changes, settings changes, playback stop), so
-a replay never outlives the data it was built from by more than the TTL.
+generation; `invalidate()` bumps it, which makes every snapshot stale at once. It
+is kept for changes that touch every list (settings, cache clearing, the periodic
+widget refresh).
+
+Changes to one title (a watched mark, a resume point, a drop, a watched sync that
+brought another device's marks) only make stale the widgets that are affected:
+`invalidate_items()` marks Next Episodes / In Progress / Recently Watched and every
+widget that lists one of those titles, and leaves the rest to replay. Each snapshot
+keeps the titles it lists in a small `<key>.ids` file beside it for that.
 """
+import json
 import os
 import sys
 import time
@@ -66,6 +72,9 @@ SNAPSHOT_MODES = frozenset((
 # Lists that change with what was just watched. After a playback they rebuild as soon as Home
 # asks again instead of replaying a stale snapshot, so the next episode shows right away.
 WATCH_MODES = frozenset(('build_next_episode', 'build_in_progress_episode', 'build_recently_watched_episode'))
+# Widgets whose contents are a list's membership: a list sync or an auto-remove changes them.
+LIST_MODES = ('tmdblist.build_tmdb_list', 'personal_lists.build_personal_list', 'trakt.list.build_trakt_list',
+			'mdblist.build_mdbl_list', 'simkl.list.build_simkl_list', 'punchplay.list.build_punchplay_list')
 _NO_SNAPSHOT_PARAMS = ('random', 'shuffle', 'random_support', 'random_continual')
 _TAG_GETTERS = ('getVideoInfoTag', 'getMusicInfoTag')
 
@@ -76,7 +85,32 @@ _PREBUILD_LOCK_STALE_SEC = 15
 # The widget generation the watch widgets were last brought up to date for by widget_prebuild.
 PREBUILT_PROP = 'redlight.widget_prebuilt_generation'
 
-_state = {'key': None, 'ops': [], 'items': 0, 'failed': False, 'locked': False, 'hold': False, 'argv': None, 'mode': None}
+_state = {'key': None, 'ops': [], 'items': 0, 'failed': False, 'locked': False, 'hold': False, 'argv': None, 'mode': None,
+		'ids': None, 'started': 0.0}
+# Per widget: '<key>.ids' lists the titles it shows ('m:<tmdb>' movies, 't:<tmdb>' shows),
+# '<key>.dirty' holds the time a change to one of them made it stale.
+_IDS_SUFFIX = '.ids'
+_DIRTY_SUFFIX = '.dirty'
+_MOVIE_TYPES = ('movie', 'movies')
+
+def movie_id(tmdb_id): return 'm:%s' % tmdb_id
+def tv_id(tmdb_id): return 't:%s' % tmdb_id
+
+def item_id(media_type, tmdb_id):
+	"""'m:<id>' for a movie, 't:<id>' for a show, season or episode (keyed on the show)."""
+	if not tmdb_id or str(tmdb_id) in ('None', '0'): return None
+	return movie_id(tmdb_id) if str(media_type) in _MOVIE_TYPES else tv_id(tmdb_id)
+
+def _url_item_id(url):
+	try:
+		query = url.split('?', 1)[1]
+	except Exception:
+		return None
+	from urllib.parse import parse_qsl
+	params = dict(parse_qsl(query))
+	tmdb_id = params.get('tmdb_id')
+	if not tmdb_id: return None
+	return item_id(params.get('media_type', ''), tmdb_id)
 
 def _window():
 	return xbmcgui.Window(10000)
@@ -103,14 +137,25 @@ def _log(message):
 	try: xbmc.log('###Red Light###: Widget snapshot: %s' % message, xbmc.LOGINFO)
 	except Exception: pass
 
-def ttl_seconds():
-	"""How long a replayed widget may lag behind data the addon does not see change (new airings)."""
+# Lists that change with the clock (a new episode airs, a day passes): they follow the
+# Widget Snapshot setting. Every other list only changes when its data does, which the addon
+# sees (watched marks, list syncs) or the periodic widget refresh catches.
+_TIME_MODES = WATCH_MODES | frozenset(('build_my_calendar', 'build_mdbl_calendar', 'build_punchplay_calendar',
+			'build_simkl_calendar', 'build_simkl_public_calendar', 'build_mdbl_next_up'))
+_LONG_TTL_SEC = 3 * 3600
+
+def ttl_seconds(mode=None):
+	"""How long a replayed widget may lag behind data the addon does not see change (new airings).
+	Without this split, a 45-minute episode left every widget older than 20 minutes, so all of them
+	rebuilt after the stop however little the stop changed."""
 	try:
 		from caches.settings_cache import get_setting
 		minutes = int(get_setting('redlight.widget_snapshot_minutes', '20') or 20)
 	except Exception:
 		minutes = 20
-	return max(60, minutes * 60)
+	ttl = max(60, minutes * 60)
+	if mode is not None and mode not in _TIME_MODES: ttl = max(ttl, _LONG_TTL_SEC)
+	return ttl
 
 def current_generation():
 	"""The generation lives in a window property while Kodi runs and in a file across restarts."""
@@ -138,6 +183,72 @@ def invalidate(reason=''):
 		with open(_generation_file(), 'w') as handle: handle.write(new_value)
 	except Exception: pass
 	if reason: _log('invalidated (%s)' % reason)
+
+# ---------------------------------------------------------------- targeted invalidation
+
+def _ids_path(key):
+	return os.path.join(_cache_dir(), key + _IDS_SUFFIX)
+
+def _dirty_path(key):
+	return os.path.join(_cache_dir(), key + _DIRTY_SUFFIX)
+
+def _write_ids(key, mode, ids):
+	try:
+		path = _ids_path(key)
+		tmp = '%s.%s.tmp' % (path, os.getpid())
+		with open(tmp, 'w') as handle: json.dump({'mode': mode, 'ids': list(ids)}, handle)
+		os.replace(tmp, path)
+	except Exception: pass
+
+def _dirty_time(key):
+	try:
+		with open(_dirty_path(key), 'r') as handle: return float(handle.read().strip() or 0)
+	except Exception: return 0.0
+
+def _clear_dirty(key, built):
+	"""A build stored after the change: the mark has done its job. One that started before
+	the change keeps it, so the next request rebuilds again."""
+	try:
+		if _dirty_time(key) < float(built): os.remove(_dirty_path(key))
+	except Exception: pass
+
+def invalidate_items(ids=(), watch=True, modes=(), reason=''):
+	"""Make stale only the widgets a change touches: with watch, Next Episodes, In Progress
+	and Recently Watched; every widget that lists one of ids ('m:<tmdb>' / 't:<tmdb>');
+	every widget built by one of modes. The others keep replaying. Returns how many."""
+	wanted, modes = set(i for i in (ids or ()) if i), set(modes or ())
+	now, marked, total = time.time(), 0, 0
+	try: names = os.listdir(_cache_dir())
+	except Exception: names = []
+	keys = set(name[:-4] for name in names if name.endswith('.pkl'))
+	# Marks left by a snapshot that is gone.
+	for name in names:
+		for suffix in (_IDS_SUFFIX, _DIRTY_SUFFIX):
+			if name.endswith(suffix) and name[:-len(suffix)] not in keys:
+				try: os.remove(os.path.join(_cache_dir(), name))
+				except Exception: pass
+	for key in keys:
+		total += 1
+		try:
+			with open(_ids_path(key), 'r') as handle: info = json.load(handle)
+			mode, listed = info.get('mode'), info.get('ids') or ()
+			hit = (watch and mode in WATCH_MODES) or mode in modes or bool(wanted.intersection(listed))
+		except Exception:
+			# Stored before titles were recorded. One that can no longer be replayed (an older
+			# add-on version) goes; a usable one has no way to tell, so it rebuilds.
+			if _load(key)[0] is None:
+				total -= 1
+				try: os.remove(_path(key))
+				except Exception: pass
+				continue
+			hit = True
+		if not hit: continue
+		try:
+			with open(_dirty_path(key), 'w') as handle: handle.write(repr(now))
+			marked += 1
+		except Exception: pass
+	if reason: _log('invalidated %s of %s (%s)' % (marked, total, reason))
+	return marked
 
 def note_playback_end():
 	try: _window().setProperty(PLAYBACK_END_AT_PROP, str(time.time()))
@@ -313,10 +424,20 @@ def prebuilt_current():
 		return bool(value) and value == current_generation()
 	except Exception: return False
 
+def _navigating():
+	"""The request opens a list the user asked for (Browse Seasons from a Home widget, a
+	widget item clicked): the Videos window is already up. It must never queue behind the
+	Home widgets' rebuilds, which can take a minute on a Fire TV after a stop."""
+	try: return xbmc.getCondVisibility('Window.IsActive(videos)')
+	except Exception: return False
+
 def _wait_for_rebuild_turn(key, have_snapshot):
 	"""Returns 'locked' (build now), 'fresh' (a sibling just built this widget: replay it),
 	'stale' (replay the old snapshot, the rebuild waits for a later Home visit) or 'nolock'."""
 	if have_snapshot and user_inside_addon(): return 'stale'
+	if _navigating():
+		_log('opened from Home: building at once, not waiting for the widget rebuilds')
+		return 'nolock'
 	started, waited_any = time.time(), False
 	while True:
 		if _try_lock():
@@ -376,10 +497,11 @@ def begin(key, argv=None, mode=None):
 	try: _state['argv'] = [str(argv[0]), str(argv[2])] if argv else None
 	except Exception: _state['argv'] = None
 	_state['mode'] = mode
+	_state['ids'], _state['started'] = set(), time.time()
 
 def abandon():
 	_state['key'], _state['ops'], _state['items'], _state['failed'] = None, [], 0, False
-	_state['argv'], _state['mode'] = None, None
+	_state['argv'], _state['mode'], _state['ids'] = None, None, None
 	if not _state.get('hold'): _release_lock()
 
 def _plain(value):
@@ -446,6 +568,10 @@ def record_items(item_list):
 			_state['failed'] = True
 			return
 		recorded.append((url, listitem._ops, bool(is_folder)))
+		try:
+			ident = _url_item_id(url)
+			if ident and _state['ids'] is not None: _state['ids'].add(ident)
+		except Exception: pass
 	_state['ops'].append(('items', recorded))
 	_state['items'] += len(recorded)
 
@@ -463,21 +589,27 @@ def record_end(update_listing, cache_to_disc):
 	_state['ops'].append(('end', bool(update_listing), bool(cache_to_disc)))
 	key, ops, count = _state['key'], _state['ops'], _state['items']
 	if count > 0:
+		ids = sorted(_state.get('ids') or ())
 		data = {'format': _FORMAT, 'key': key, 'generation': current_generation(), 'time': time.time(),
-				'version': _addon_version(), 'ops': ops, 'argv': _state.get('argv'), 'mode': _state.get('mode')}
+				'built': _state.get('started') or time.time(), 'version': _addon_version(), 'ops': ops,
+				'argv': _state.get('argv'), 'mode': _state.get('mode'), 'ids': ids}
 		try:
 			payload = pickle.dumps(data, protocol=2)
 			path = _path(key)
 			tmp = '%s.%s.tmp' % (path, os.getpid())
 			with open(tmp, 'wb') as handle: handle.write(payload)
 			os.replace(tmp, path)
+			_write_ids(key, _state.get('mode'), ids)
+			_clear_dirty(key, data['built'])
 			_clear_stale(key)
 		except Exception as error:
 			_log('store failed: %s' % error)
 	else:
 		# Now empty (the last next episode watched): the old list must not be replayed again.
-		try: os.remove(_path(key))
-		except Exception: pass
+		for path in (_path(key), _ids_path(key)):
+			try: os.remove(path)
+			except Exception: pass
+		_clear_dirty(key, _state.get('started') or time.time())
 		_clear_stale(key)
 	# Stored first, released second: a sibling waiting for its turn then replays this snapshot.
 	abandon()
@@ -498,7 +630,12 @@ def _load(key):
 	if data.get('version') != _addon_version(): return None, False
 	age = time.time() - float(data.get('time', 0))
 	if age > _STALE_MAX_AGE_SEC: return None, False
-	fresh = data.get('generation') == current_generation() and age <= ttl_seconds()
+	fresh = data.get('generation') == current_generation() and age <= ttl_seconds(data.get('mode'))
+	if fresh:
+		dirty_at = _dirty_time(key)
+		# A change that landed after this build started (a build that began before the change
+		# and finished after it carries the old data).
+		if dirty_at and dirty_at >= float(data.get('built') or data.get('time') or 0): fresh = False
 	return data, fresh
 
 def _build(ops):
@@ -580,7 +717,8 @@ def clear_all():
 	try:
 		folder = _cache_dir()
 		for name in os.listdir(folder):
-			if name.endswith('.pkl') or name.endswith(_STALE_MARK) or name == _REBUILD_LOCK:
+			if name.endswith('.pkl') or name.endswith(_STALE_MARK) or name.endswith(_IDS_SUFFIX) \
+					or name.endswith(_DIRTY_SUFFIX) or name == _REBUILD_LOCK:
 				try: os.remove(os.path.join(folder, name))
 				except Exception: pass
 	except Exception: pass

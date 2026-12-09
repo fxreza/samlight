@@ -154,10 +154,24 @@ class WidgetRefresher:
 		except: pass
 		return kodi_utils.logger('Red Light', 'WidgetRefresher Service Finished')
 
+	# The periodic refresh rebuilds every widget: never while someone is using the remote, nor in
+	# the minutes after a playback (it used to fire ten seconds after every long video stopped,
+	# rebuilding all of Home right when the user came back to it).
+	idle_needed = 90
+	after_playback = 300
+
 	def condition_check(self):
 		if not self.external(): return True
-
-		if self.next_refresh == None or self.is_playing() or kodi_utils.get_property(pause_services_prop) == 'true': return True
+		from time import time
+		if self.is_playing():
+			self.last_playing = time()
+			return True
+		if time() - getattr(self, 'last_playing', 0) < self.after_playback: return True
+		try:
+			from xbmc import getGlobalIdleTime
+			if getGlobalIdleTime() < self.idle_needed: return True
+		except Exception: pass
+		if self.next_refresh == None or kodi_utils.get_property(pause_services_prop) == 'true': return True
 		if kodi_utils.get_property('redlight.window_loaded') == 'true': return True 
 		try:
 			window_stack = json.loads(kodi_utils.get_property('redlight.window_stack'))
@@ -274,7 +288,7 @@ class WatchedSyncMonitor:
 	# widget update that follows a stop has finished, so the two never compete for the
 	# CPU (on a Fire TV that update takes a few seconds). Never later than send_wait_max.
 	send_after_playback = 2
-	send_wait_max = 30
+	send_wait_max = 15
 	# Seconds after Kodi starts before the first check: the start-up load is done in
 	# about 30.
 	start_delay = 45
@@ -285,7 +299,7 @@ class WatchedSyncMonitor:
 	# burst_seconds, so a change still on its way from the other device lands too.
 	quiet_seconds = 60
 	burst_seconds = 120
-	burst_every = 10
+	burst_every = 5
 	# A start, wake or remote check is skipped when a check ran this recently.
 	repull_seconds = 10
 	step = 2

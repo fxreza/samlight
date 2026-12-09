@@ -833,6 +833,11 @@ def _tmdb_source_for(kind, list_name=None, author=None, media_type=None, list_ty
 	return {'kind': 'personal', 'label': list_name, 'list_name': list_name, 'author': author,
 			'total': 0, 'key': 'personal:%s|%s' % (list_name, author)}
 
+def _refresh_list_widgets():
+	"""A list's membership changed: only list widgets rebuild, the rest replay."""
+	from modules.widget_snapshot import LIST_MODES
+	kodi_utils.refresh_for_items(watch=False, modes=LIST_MODES, reason='lists changed')
+
 def tmdb_sync_after_change(kind, list_name=None, author=None, media_type=None, list_type=None):
 	"""Push a local add or remove straight up to TMDb, in the background.
 
@@ -903,7 +908,7 @@ def tmdb_poll_lists(params=None):
 		changed = changed or source_changed
 		# An account shelf stamps itself at the end of a successful sync.
 		if source['kind'] != 'account': list_sync_cache.set_remote_stamp(_TMDB_SYNC_SERVICE, source['key'], list_id, stamp)
-	if changed: kodi_utils.kodi_refresh()
+	if changed: _refresh_list_widgets()
 	return 'success'
 
 def tmdb_sync_lists(params=None, silent=False):
@@ -932,7 +937,7 @@ def tmdb_sync_lists(params=None, silent=False):
 			changed = changed or source_changed
 		# Only redraw when something actually moved: an unconditional refresh every run
 		# is the one cost that shows up on screen.
-		if changed: kodi_utils.kodi_refresh()
+		if changed: _refresh_list_widgets()
 		return 'success'
 	# The dialog names each link and offers lists to pick from, so it needs a real answer.
 	if user_lists is None:
@@ -958,7 +963,7 @@ def tmdb_sync_lists(params=None, silent=False):
 	finally:
 		kodi_utils.hide_busy_dialog()
 	kodi_utils.ok_dialog(heading='TMDb Sync', text='[CR]'.join(i[0] for i in outcomes), scroll=True)
-	if any(i[1] for i in outcomes): kodi_utils.kodi_refresh()
+	if any(i[1] for i in outcomes): _refresh_list_widgets()
 	return 'success'
 
 def tmdb_send_lists(params=None):

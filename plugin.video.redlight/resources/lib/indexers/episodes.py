@@ -164,6 +164,7 @@ def build_episode_list(params):
 					if progress: cm_append(['mark_watched', ('[B]Clear Progress[/B]', 'RunPlugin(%s)' % \
 								build_url({'mode': 'watched_status.erase_bookmark', 'media_type': 'episode', 'tmdb_id': tmdb_id,
 								'season': season, 'episode': episode, 'refresh': 'true'}))])
+				cm_append(['watched_sync', ('[B]Sync Watched Status[/B]', 'RunPlugin(%s)' % build_url({'mode': 'watched_sync.run_quick'}))])
 				if is_external:
 					cm.extend([['refresh', ('[B]Refresh Widgets[/B]', 'RunPlugin(%s)' % build_url({'mode': 'refresh_widgets'}))],
 							['reload', ('[B]Reload Widgets[/B]', 'RunPlugin(%s)' % build_url({'mode': 'kodi_refresh'}))]])
@@ -447,6 +448,7 @@ def build_single_episode(list_type, params={}):
 				cm_append(['unmark_previous_episode', ('[B]Unmark Previous Watched[/B]', 'RunPlugin(%s)' % \
 								build_url({'mode': 'watched_status.unmark_previous_episode', 'action': 'mark_as_unwatched', 'tmdb_id': tmdb_id, 'tvdb_id': tvdb_id,
 											'season': season, 'episode': episode, 'title': title, 'refresh': 'true'}))])
+			cm_append(['watched_sync', ('[B]Sync Watched Status[/B]', 'RunPlugin(%s)' % build_url({'mode': 'watched_sync.run_quick'}))])
 			if is_external:
 				cm.extend([['refresh', ('[B]Refresh Widgets[/B]', 'RunPlugin(%s)' % build_url({'mode': 'refresh_widgets'}))],
 						['reload', ('[B]Reload Widgets[/B]', 'RunPlugin(%s)' % build_url({'mode': 'kodi_refresh'}))]])

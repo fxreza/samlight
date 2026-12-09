@@ -66,6 +66,7 @@ def build_season_list(params):
 				set_properties({'watchedepisodes': str(watched), 'unwatchedepisodes': str(unwatched)})
 				set_properties({'totalepisodes': str(aired_eps), 'watchedprogress': str(visible_progress),
 								'redlight.extras_params': extras_params, 'redlight.options_params': options_params})
+				cm.append(['watched_sync', ('[B]Sync Watched Status[/B]', 'RunPlugin(%s)' % build_url({'mode': 'watched_sync.run_quick'}))])
 				if is_external:
 					cm.extend([['refresh', ('[B]Refresh Widgets[/B]', 'RunPlugin(%s)' % build_url({'mode': 'refresh_widgets'}))],
 							['reload', ('[B]Reload Widgets[/B]', 'RunPlugin(%s)' % build_url({'mode': 'kodi_refresh'}))]])

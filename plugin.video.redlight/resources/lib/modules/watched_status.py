@@ -77,7 +77,7 @@ def hide_unhide_progress_items(params):
 	watched_db = get_database()
 	watched_info = watched_db.execute('INSERT OR REPLACE INTO watched_status VALUES (?, ?, ?)', ('hidden_progress_items', 'hidden', repr(current_items),))
 	_sync_record('record_drop', media_id, action == 'drop')
-	if refresh: kodi_refresh()
+	if refresh: refresh_container(True, _ids('tvshow', media_id), reason='drop')
 
 def drop_undrop_tvshow(params):
 	"""Context menu Drop/Undrop TV Show, on whichever service tracks watched status."""
@@ -90,7 +90,7 @@ def drop_undrop_tvshow(params):
 		# The local list is a plain python list: guard against a double drop or a missing undrop.
 		is_dropped = media_id in (get_hidden_progress_items(0) or [])
 		if is_dropped != (action == 'drop'): hide_unhide_progress_items(data)
-		else: kodi_refresh()
+		else: refresh_container(True, _ids('tvshow', media_id), reason='drop')
 		return notification('TV Show Dropped' if action == 'drop' else 'TV Show Undropped', 3000)
 	if watched_indicators == 2:
 		from apis.simkl_api import simkl_hide_unhide_progress_items
@@ -123,13 +123,23 @@ def make_batch_insert(action, media_type, media_id, season, episode, last_played
 	if action == 'mark_as_watched': return (media_type, media_id, season, episode, last_played, title)
 	else: return (media_type, media_id, season, episode)
 
-def refresh_container(refresh=True):
-	if refresh: kodi_refresh()
+def _ids(media_type, tmdb_id):
+	from modules.widget_snapshot import item_id
+	ident = item_id(media_type, tmdb_id)
+	return [ident] if ident else []
 
-def _schedule_playback_widget_refresh(from_playback):
+def refresh_container(refresh=True, ids=None, reason='watched change'):
+	"""Reload the open list and Home. With ids, only the widgets showing those titles (and
+	Next Episodes / In Progress / Recently Watched) rebuild; without, every widget does."""
+	if not refresh: return
+	if ids is None: return kodi_refresh()
+	from modules.kodi_utils import refresh_for_items
+	refresh_for_items(ids, watch=True, reason=reason)
+
+def _schedule_playback_widget_refresh(from_playback, ids=()):
 	if from_playback:
 		from modules.kodi_utils import schedule_playback_widget_refresh
-		schedule_playback_widget_refresh()
+		schedule_playback_widget_refresh(ids)
 
 def count_aired_episodes(meta, season=None, current_date=None, adjust_hours=None):
 	"""Count episodes that have aired using the same premiered rules as episode lists.
@@ -467,7 +477,7 @@ def erase_bookmark(media_type, media_id, season='', episode='', refresh='false',
 			except: pass
 		removed = watched_db.execute('DELETE FROM progress where db_type = ? and media_id = ? and season = ? and episode = ?', (media_type, media_id, season, episode)).rowcount
 		if removed and watched_indicators == 0: _sync_record('record_progress_cleared', [(media_type, media_id, season, episode)])
-		refresh_container(refresh == 'true')
+		refresh_container(refresh == 'true', _ids(media_type, media_id), reason='progress cleared')
 	except: pass
 
 def batch_erase_bookmark(watched_indicators, insert_list, action):
@@ -522,8 +532,8 @@ def set_bookmark(params, remote=True):
 			mdblist_progress('set_progress', media_type, tmdb_id, resume_point, season, episode, refresh_mdblist=False)
 		elif watched_indicators == 4 and punchplay_official_status(media_type):
 			punchplay_progress('set_progress', media_type, tmdb_id, resume_point, season, episode, refresh_punchplay=False)
-		if params.get('from_playback', 'false') == 'true': _schedule_playback_widget_refresh(True)
-		else: refresh_container(refresh)
+		if params.get('from_playback', 'false') == 'true': _schedule_playback_widget_refresh(True, _ids(media_type, tmdb_id))
+		else: refresh_container(refresh, _ids(media_type, tmdb_id), reason='progress saved')
 	except: pass
 
 def _drop_from_favorites(action, media_type, tmdb_id):
@@ -542,6 +552,10 @@ def _drop_from_favorites(action, media_type, tmdb_id):
 		for db_type, kind in ((media_type, 'favorites'), ('tmdb_watchlist_%s' % media_type, 'account')):
 			if not any(i['tmdb_id'] == str(tmdb_id) for i in favorites_cache.get_favorites(db_type)): continue
 			if not favorites_cache.delete_favourite(db_type, str(tmdb_id), ''): continue
+			try:
+				from modules.widget_snapshot import invalidate_items, LIST_MODES
+				invalidate_items(watch=False, modes=LIST_MODES, reason='removed from %s' % kind)
+			except Exception: pass
 			from indexers.tmdb_lists import tmdb_sync_after_change
 			if kind == 'account': tmdb_sync_after_change('account', media_type=media_type, list_type='watchlist')
 			else: tmdb_sync_after_change('favorites', media_type=media_type)
@@ -581,8 +595,8 @@ def mark_movie(params):
 	watched_status_mark(watched_indicators, media_type, tmdb_id, action, title=title)
 	_forget_last_source(action, 'movie', tmdb_id)
 	_drop_from_favorites(action, 'movie', tmdb_id)
-	_schedule_playback_widget_refresh(from_playback)
-	refresh_container(refresh)
+	_schedule_playback_widget_refresh(from_playback, _ids('movie', tmdb_id))
+	refresh_container(refresh, _ids('movie', tmdb_id))
 	if not from_playback: notification('Success')
 
 def mark_tvshow(params):
@@ -624,7 +638,7 @@ def mark_tvshow(params):
 	batch_watched_status_mark(watched_indicators, insert_list, action)
 	_drop_from_favorites(action, 'tvshow', tmdb_id)
 	progress_backround.close()
-	refresh_container()
+	refresh_container(True, _ids('tvshow', tmdb_id))
 	notification('Success')
 
 def mark_season(params):
@@ -664,7 +678,7 @@ def mark_season(params):
 	batch_watched_status_mark(watched_indicators, insert_list, action)
 	_drop_from_favorites(action, 'tvshow', tmdb_id)
 	progress_backround.close()
-	refresh_container()
+	refresh_container(True, _ids('tvshow', tmdb_id))
 	notification('Success')
 
 def mark_episode(params):
@@ -700,8 +714,8 @@ def mark_episode(params):
 	# One episode watched is enough: the show leaves Favourites.
 	_drop_from_favorites(action, 'tvshow', tmdb_id)
 	update_hidden_progress(tmdb_id)
-	_schedule_playback_widget_refresh(from_playback)
-	refresh_container(refresh)
+	_schedule_playback_widget_refresh(from_playback, _ids('tvshow', tmdb_id))
+	refresh_container(refresh, _ids('tvshow', tmdb_id))
 	if not from_playback: notification('Success')
 
 def unmark_previous_episode(params):

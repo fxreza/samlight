@@ -7,9 +7,11 @@ class MainCache(BaseCache):
 		BaseCache.__init__(self, 'maincache_db', 'maincache')
 
 	def delete_all(self):
+		"""Everything except the search history (ids ending in _queries): that only goes through
+		Clear Search History Cache."""
 		try:
 			dbcon = self.manual_connect('maincache_db')
-			dbcon.execute('DELETE FROM maincache')
+			dbcon.execute("DELETE FROM maincache WHERE id NOT LIKE '%\\_queries' ESCAPE '\\'")
 			dbcon.execute('VACUUM')
 			return True
 		except: return False
