@@ -134,6 +134,25 @@ def window_player(obj):
 	kodi_utils.hide_busy_dialog()
 
 class BaseDialog(xbmcgui.WindowXMLDialog):
+	def __init_subclass__(cls, **kwargs):
+		# Every window saves its numeric id when it opens (see kodi_utils.register_addon_window),
+		# without each subclass's onInit having to remember to.
+		super().__init_subclass__(**kwargs)
+		own_on_init = cls.__dict__.get('onInit')
+		if own_on_init is None or getattr(own_on_init, '_registers_window', False): return
+		def onInit(self, *args, **kwargs):
+			self._register_window()
+			return own_on_init(self, *args, **kwargs)
+		onInit._registers_window = True
+		cls.onInit = onInit
+
+	def onInit(self):
+		self._register_window()
+
+	def _register_window(self):
+		try: kodi_utils.register_addon_window(self, self.args[0] if self.args else '')
+		except Exception: pass
+
 	def __init__(self, *args):
 		xbmcgui.WindowXMLDialog.__init__(self, args)
 		self.args = args

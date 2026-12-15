@@ -2096,7 +2096,13 @@ class RedLightPlayer(xbmc.Player):
 		try:
 			opening = ku.get_property(PROP_PLAY_OPENING) == 'true'
 			if opening and not self.isPlayingVideo() and not ku.get_visibility('Window.IsActive(fullscreenvideo)'):
-				ku.execute_builtin('PlayerControl(Stop)', block=False)
+				# Never stop while Kodi is mid-open (UI freeze on a stalled server).
+				if ku.wait_kodi_open_done(self) == 'video':
+					self.stop()
+					ku.sleep(150)
+				else:
+					ku.execute_builtin('PlayerControl(Stop)', block=False)
+				self._dismiss_kodi_playback_error_dialog()
 				return
 			if self.isPlayingVideo() or ku.get_visibility('Window.IsActive(fullscreenvideo)'):
 				if self.isPlaying():

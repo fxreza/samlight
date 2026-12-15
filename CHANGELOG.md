@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.13.1.1] - 2026-12-14
+
+- Kodi no longer freezes when a stream server stalls while a video is opening. If a source did not start within about 20 seconds, Red Light stopped the player while Kodi was still opening the file. Kodi handles that stop on its main screen thread and waits for the stuck opening to finish, so the whole interface hung until Kodi was force-quit (seen on the Fire TV with a TorBox server). Red Light now waits for Kodi to give up on the server itself (or for the video to open), up to 60 seconds, and only then stops and moves to the next source. The screen stays responsive while it waits.
+- Checks for and closing of Red Light's own windows (sources, results, next-episode cover, extras) now work. They used the windows' file names, which Kodi does not recognise for add-on windows, so they never matched and logged "Window Translator: Can't find window ..." errors many times per playback (about 6% of the Fire TV log). Each window now records its window number when it opens, and the checks use that number.
+
 ## [2.13.0.1] - 2026-12-08
 
 - Home widgets only rebuild when what they show changed. Every widget now records which movies and shows it lists. A watched mark, a resume point, Clear Progress, Drop / Undrop, or another device's marks arriving through the watched sync rebuild Next Episodes, In Progress, Recently Watched and only the widgets that list that title; every other widget replays its saved copy at once. Until now each of those rebuilt every widget, one after another (5 to 12 seconds each on a Fire TV), two or three times per stop.

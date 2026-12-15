@@ -837,6 +837,83 @@ def close_dialog(dialog, block=False):
 def close_all_dialog():
 	execute_builtin('Dialog.Close(all,true)')
 
+KODI_OPEN_WAIT_SECONDS = 60
+
+def wait_kodi_open_done(player, max_seconds=KODI_OPEN_WAIT_SECONDS):
+	"""Wait while Kodi is still opening a video (player started, no picture yet).
+	Stopping at that moment makes Kodi close the file on its GUI thread and wait for the
+	opening thread; on a stalled stream server that froze the whole UI until Kodi was
+	force-quit. Kodi gives up on a dead server by itself, so let it, then stop cleanly.
+	Returns 'idle' (Kodi gave up or never opened), 'video' (it opened) or 'timeout'."""
+	import time
+	monitor = xbmc.Monitor()
+	start = time.time()
+	logged = False
+	while True:
+		try:
+			if not player.isPlaying(): state = 'idle'
+			elif player.isPlayingVideo(): state = 'video'
+			else: state = None
+		except Exception:
+			state = 'idle'
+		if state:
+			if logged: logger('Red Light', 'Kodi finished opening after %.0fs (%s): stopping now' % (time.time() - start, state))
+			return state
+		if not logged:
+			logger('Red Light', 'Kodi is still opening the stream: waiting for it before stopping (up to %ss)' % max_seconds)
+			logged = True
+		if time.time() - start >= max_seconds or monitor.abortRequested():
+			logger('Red Light', 'Kodi still opening after %ss: stopping anyway' % max_seconds)
+			return 'timeout'
+		sleep(250)
+
+# Kodi only knows built-in windows by name: 'Window.IsVisible(sources_results.xml)' and
+# 'Dialog.Close(sources_results.xml)' match nothing and log "Window Translator: Can't find
+# window". Add-on windows get a numeric id (13000-13099) when they open, so each Red Light
+# window tags itself with its xml name and saves its id; these helpers use that id.
+ADDON_WINDOW_IDS = range(13000, 13100)
+WINDOW_XML_TAG = 'redlight.window_xml'
+
+def _window_id_prop(skin_xml):
+	return 'redlight.window_id.%s' % os.path.basename(str(skin_xml or '')).lower()
+
+def _window_has_xml(window_id, skin_xml):
+	return get_infolabel('Window(%d).Property(%s)' % (window_id, WINDOW_XML_TAG)) == os.path.basename(str(skin_xml or '')).lower()
+
+def register_addon_window(window, skin_xml):
+	"""Called from a window's onInit: tag it and save its numeric id under its xml name."""
+	try:
+		name = os.path.basename(str(skin_xml or '')).lower()
+		if not name: return
+		window.setProperty(WINDOW_XML_TAG, name)
+		top = xbmcgui.getCurrentWindowDialogId()
+		candidates = [top] if top in ADDON_WINDOW_IDS else []
+		candidates += [i for i in ADDON_WINDOW_IDS if i != top]
+		for window_id in candidates:
+			if _window_has_xml(window_id, name):
+				set_property(_window_id_prop(name), str(window_id))
+				return
+	except Exception:
+		pass
+
+def addon_window_id(skin_xml):
+	"""The id of the Red Light window for skin_xml, or None if it is not open (verified, never stale)."""
+	try:
+		window_id = int(get_property(_window_id_prop(skin_xml)) or 0)
+	except Exception:
+		return None
+	if window_id not in ADDON_WINDOW_IDS or not _window_has_xml(window_id, skin_xml): return None
+	return window_id
+
+def addon_window_visible(skin_xml, active=False):
+	window_id = addon_window_id(skin_xml)
+	if window_id is None: return False
+	return get_visibility('Window.%s(%d)' % ('IsActive' if active else 'IsVisible', window_id))
+
+def close_addon_dialog(skin_xml, block=False):
+	window_id = addon_window_id(skin_xml)
+	if window_id is not None: close_dialog(window_id, block)
+
 def run_addon(addon='plugin.video.redlight', block=False):
 	return execute_builtin('RunAddon(%s)' % addon, block)
 

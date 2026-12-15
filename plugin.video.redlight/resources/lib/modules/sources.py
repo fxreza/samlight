@@ -265,7 +265,7 @@ def close_nextep_handoff_cover():
 	_HANDOFF_COVER, _HANDOFF_COVER_THREAD, _HANDOFF_COVER_SHOWN = None, None, False
 	if win is None and thread is None:
 		try:
-			kodi_utils.close_dialog('nextep_handoff.xml')
+			kodi_utils.close_addon_dialog('nextep_handoff.xml')
 		except Exception:
 			pass
 		return
@@ -274,7 +274,7 @@ def close_nextep_handoff_cover():
 	except Exception:
 		pass
 	try:
-		kodi_utils.close_dialog('nextep_handoff.xml')
+		kodi_utils.close_addon_dialog('nextep_handoff.xml')
 	except Exception:
 		pass
 	if thread and thread.is_alive():
@@ -508,7 +508,7 @@ class Sources():
 
 	def _close_sources_results_window(self):
 		try:
-			kodi_utils.close_dialog('sources_results.xml')
+			kodi_utils.close_addon_dialog('sources_results.xml')
 			kodi_utils.sleep(200)
 		except:
 			pass
@@ -1810,7 +1810,7 @@ class Sources():
 		kodi_utils.hide_busy_dialog()
 		if self.progress_thread and self.progress_thread.is_alive():
 			try:
-				kodi_utils.close_dialog('sources_playback.xml')
+				kodi_utils.close_addon_dialog('sources_playback.xml')
 				self.progress_thread.join(timeout=2.0)
 			except:
 				pass
@@ -2436,6 +2436,11 @@ class Sources():
 		try:
 			player = kodi_utils.kodi_player()
 			opening = kodi_utils.get_property(PROP_PLAY_OPENING) == 'true'
+			# Never stop while Kodi is mid-open (UI freeze on a stalled server).
+			if opening and kodi_utils.wait_kodi_open_done(player) == 'video':
+				player.stop()
+				kodi_utils.sleep(150)
+				return
 			if light or opening or (player.isPlaying() and not player.isPlayingVideo()):
 				kodi_utils.execute_builtin('PlayerControl(Stop)', block=False)
 				return
@@ -2564,12 +2569,12 @@ class Sources():
 				return
 			for name in dialogs:
 				try:
-					kodi_utils.close_dialog(name)
+					kodi_utils.close_addon_dialog(name)
 				except:
 					pass
 			kodi_utils.hide_busy_dialog()
 			try:
-				if not any(kodi_utils.get_visibility('Window.IsVisible(%s)' % name) for name in dialogs):
+				if not any(kodi_utils.addon_window_visible(name) for name in dialogs):
 					break
 			except:
 				break

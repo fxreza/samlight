@@ -9,7 +9,7 @@ from modules.utils import TaskPool
 from modules.source_utils import source_filters
 from modules.settings import provider_sort_ranks, max_threads, show_clearlogo
 from modules.native_torrents import NATIVE_INDEXER_SCRAPERS, NATIVE_TORRENT_SCRAPERS
-from modules.kodi_utils import get_icon, kodi_dialog, hide_busy_dialog, show_busy_dialog, close_dialog, addon_fanart, select_dialog, ok_dialog, notification, clear_property
+from modules.kodi_utils import get_icon, kodi_dialog, hide_busy_dialog, show_busy_dialog, close_dialog, addon_window_visible, addon_fanart, select_dialog, ok_dialog, notification, clear_property
 
 def _highlight_with_alpha(color, alpha):
 	if not color: return color or 'FFCCCCCC'
@@ -212,7 +212,7 @@ class SourcesResults(BaseDialog):
 							self.sources_ref._sources_results_window = None
 							if self.sources_ref._playback_already_active():
 								try:
-									if self.get_visibility('Window.IsActive(sources_results.xml)'):
+									if addon_window_visible('sources_results.xml', active=True):
 										self.selected = (None, '')
 										return self.close()
 								except:
