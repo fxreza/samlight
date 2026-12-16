@@ -15,6 +15,7 @@ class Progress(BaseDialog):
 		self.clearProperties()
 
 	def onInit(self):
+		self._register_window()
 		self.set_controls()
 
 	def iscanceled(self):

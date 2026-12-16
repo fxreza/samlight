@@ -12,6 +12,7 @@ class DownloadsManager(BaseDialog):
 		self.position = 0
 
 	def onInit(self):
+		self._register_window()
 		self.make_active_downloads(first_run=True)
 		self.monitor()
 

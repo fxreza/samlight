@@ -14,6 +14,7 @@ class SelectColor(BaseDialog):
 		self.make_menu()
 
 	def onInit(self):
+		self._register_window()
 		self.add_items(self.window_id, self.item_list)
 		self.setFocusId(self.window_id)
 		self.select_item(self.window_id, 0)

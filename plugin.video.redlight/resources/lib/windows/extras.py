@@ -40,6 +40,7 @@ class Extras(BaseDialog):
 					self.make_genres, self.make_network, self.make_collection)
 
 	def onInit(self):
+		self._register_window()
 		self.set_home_property('window_loaded', 'true')
 		for i in self.tasks: Thread(target=i).start()
 		self.set_default_focus()
@@ -983,6 +984,7 @@ class ShowTextMedia(BaseDialog):
 		return self.position
 
 	def onInit(self):
+		self._register_window()
 		self.update_text()
 		self.setFocusId(self.window_id)	
 

@@ -134,18 +134,10 @@ def window_player(obj):
 	kodi_utils.hide_busy_dialog()
 
 class BaseDialog(xbmcgui.WindowXMLDialog):
-	def __init_subclass__(cls, **kwargs):
-		# Every window saves its numeric id when it opens (see kodi_utils.register_addon_window),
-		# without each subclass's onInit having to remember to.
-		super().__init_subclass__(**kwargs)
-		own_on_init = cls.__dict__.get('onInit')
-		if own_on_init is None or getattr(own_on_init, '_registers_window', False): return
-		def onInit(self, *args, **kwargs):
-			self._register_window()
-			return own_on_init(self, *args, **kwargs)
-		onInit._registers_window = True
-		cls.onInit = onInit
-
+	# Every window saves its numeric id when it opens (see kodi_utils.register_addon_window).
+	# A subclass with its own onInit must call self._register_window() first. Do not patch
+	# onInit from __init_subclass__: Kodi 22 (Python 3.14) treats it as read-only and the
+	# whole windows module then fails to import.
 	def onInit(self):
 		self._register_window()
 

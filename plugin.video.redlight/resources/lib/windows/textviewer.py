@@ -13,6 +13,7 @@ class TextViewer(BaseDialog):
 		self.make_menu()
 
 	def onInit(self):
+		self._register_window()
 		self.add_items(2000, self.item_list)
 		self.setFocusId(self.focus_id)
 

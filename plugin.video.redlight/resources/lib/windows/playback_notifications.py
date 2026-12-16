@@ -37,6 +37,7 @@ class NextEpisode(BaseDialog):
 		self.set_properties()
 
 	def onInit(self):
+		self._register_window()
 		# Buttons: 10 Close | 11 Play | 12 Cancel
 		focus_map = {'play': 11, 'cancel': 12, 'pause': 10, 'close': 10}
 		self.setFocusId(focus_map.get(self.selected, 12))
@@ -158,6 +159,7 @@ class StillWatching(BaseDialog):
 		self.set_properties()
 
 	def onInit(self):
+		self._register_window()
 		self.set_properties()
 		self.setFocusId(10)
 		Thread(target=self.monitor, daemon=True).start()
@@ -237,6 +239,7 @@ class IntroSkipPrompt(BaseDialog):
 			pass
 
 	def onInit(self):
+		self._register_window()
 		# Re-apply after XML load — Window.Property(mode) from __init__ can be empty on some Android builds,
 		# which hides the Skip Intro heading/buttons (only dim + thumb remain).
 		self.set_properties()
@@ -328,6 +331,7 @@ class StingersNotification(BaseDialog):
 		self.set_properties()
 
 	def onInit(self):
+		self._register_window()
 		self.make_stingers()
 		Thread(target=self.monitor, daemon=True).start()
 

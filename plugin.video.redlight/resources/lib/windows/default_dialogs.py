@@ -31,6 +31,7 @@ class Select(BaseDialog):
 		self.make_menu()
 
 	def onInit(self):
+		self._register_window()
 		self.add_items(self.window_id, self.item_list)
 		if self.preselect:
 			if len(self.preselect) == len(self.item_list): self.setProperty('select_button', 'deselect_all')
@@ -190,6 +191,7 @@ class Confirm(BaseDialog):
 			return self._BTN_CANCEL
 
 	def onInit(self):
+		self._register_window()
 		focus_id = 2070 if self.scroll_focus == 'true' and _scroll_bar_visible(self) else self._focus_control(self.default_control)
 		self.setFocusId(focus_id)
 
@@ -244,6 +246,7 @@ class OK(BaseDialog):
 		self.set_properties()
 
 	def onInit(self):
+		self._register_window()
 		self.setFocusId(2070 if self.scroll_focus == 'true' and _scroll_bar_visible(self) else 10)
 
 	def run(self):

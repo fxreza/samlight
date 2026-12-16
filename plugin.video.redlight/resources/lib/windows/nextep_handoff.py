@@ -36,6 +36,7 @@ class NextepHandoffCover(BaseDialog):
 		self.setProperty('episode_line', episode_line)
 
 	def onInit(self):
+		self._register_window()
 		set_property(PROP_HANDOFF_VISIBLE, 'true')
 
 	def run(self):

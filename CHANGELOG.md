@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.13.2.1] - 2026-12-15
+
+- Playback works again on Kodi 22. 2.13.1 made every Red Light window record its window number by rewriting each window's start-up step when the add-on loaded. Kodi 22 (Python 3.14) does not allow that, so the file holding the sources and progress windows failed to load, no window could open, and pressing play failed with "'NoneType' object has no attribute 'run'" (the Fire TV was not affected). Each window now records its number in its own start-up step instead.
+
 ## [2.13.1.1] - 2026-12-14
 
 - Kodi no longer freezes when a stream server stalls while a video is opening. If a source did not start within about 20 seconds, Red Light stopped the player while Kodi was still opening the file. Kodi handles that stop on its main screen thread and waits for the stuck opening to finish, so the whole interface hung until Kodi was force-quit (seen on the Fire TV with a TorBox server). Red Light now waits for Kodi to give up on the server itself (or for the video to open), up to 60 seconds, and only then stops and moves to the next source. The screen stays responsive while it waits.

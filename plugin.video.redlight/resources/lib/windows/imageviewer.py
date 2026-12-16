@@ -20,6 +20,7 @@ class ThumbImageViewer(BaseDialog):
 		self.ImagesInstance = kwargs.get('ImagesInstance')
 
 	def onInit(self):
+		self._register_window()
 		self.make_page()
 
 	def run(self):
@@ -148,6 +149,7 @@ class ImageViewer(BaseDialog):
 		self.set_properties()
 
 	def onInit(self):
+		self._register_window()
 		self.add_items(self.window_id, self.item_list)
 		self.select_item(self.window_id, self.index)
 		self.setFocusId(self.window_id)

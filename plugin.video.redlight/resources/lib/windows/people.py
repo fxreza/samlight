@@ -25,6 +25,7 @@ class People(BaseDialog):
 		self.tasks = (self.set_infoline1, self.make_trivia, self.make_movies, self.make_tvshows, self.make_director)
 
 	def onInit(self):
+		self._register_window()
 		self.set_home_property('window_loaded', 'true')
 		for i in self.tasks: Thread(target=i).start()
 		self.set_default_focus()

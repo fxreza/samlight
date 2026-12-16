@@ -64,6 +64,7 @@ class SourcesResults(BaseDialog):
 		return debrid_cache_check(provider)
 
 	def onInit(self):
+		self._register_window()
 		self.filter_applied = False
 		hide_busy_dialog()
 		# Ready / Next Up toasts (6.5s) sit on top of the first result row after Autoscrape Stop.
@@ -538,6 +539,7 @@ class SourcesPlayback(BaseDialog):
 		self.enable_scraper()
 
 	def onInit(self):
+		self._register_window()
 		from modules.kodi_utils import hide_busy_dialog, set_property, sync_scrape_progress_ui
 		hide_busy_dialog()
 		sync_scrape_progress_ui(0, 0, 0, 0, 0, 0)

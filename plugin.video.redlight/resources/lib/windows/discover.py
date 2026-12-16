@@ -15,6 +15,7 @@ class Discover(BaseDialog):
 		self.set_starting_constants(kwargs)
 
 	def onInit(self):
+		self._register_window()
 		self.make_menu()
 
 	def run(self):
