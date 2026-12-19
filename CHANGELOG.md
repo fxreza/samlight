@@ -1,9 +1,8 @@
 # Changelog
 
-## [2.16.0.1] - 2026-12-19
+## [2.16.1.1] - 2026-12-19
 
-- Red Light's movie and TV show menu (Add to Mona, Mark Watched, Extras, Play Options, list managers, Browse ...) now opens in the Extras window too. Press the menu button (C, right-click or long-press) on a movie or show in Recommended, Related, More Like This, Similar, the year, genre and network rows or the collection. Until now the button did nothing there. Play and the Browse entries close Extras first, so they do not open behind it. The entries and their order are the ones the menu editor set for Red Light's own lists.
-- New Kodi-wide context menu entry "Sam Light" on movies and TV shows that are not Red Light's own items, such as TMDb Helper widgets and lists and other add-ons' lists. It opens the same Red Light menu for that title. Red Light's own items do not get it, as they already have the full menu.
+- Removed the 2.16.0 menu changes: the Red Light menu in the Extras window and the Kodi-wide "Sam Light" context menu entry. They did not open on the Fire TV or the Mac. Everything else is as in 2.15.0 (Letterboxd out of 10 and voter counts on the ratings line). The version number goes up so devices on 2.16.0 update to this one.
 
 ## [2.15.0.1] - 2026-12-19
 
