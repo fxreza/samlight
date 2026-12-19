@@ -13,7 +13,7 @@ TMDBHELPER_ID = 'plugin.video.themoviedb.helper'
 
 # Letterboxd scores show out of 10, like IMDb, Trakt and TMDb, instead of out of 5 stars.
 # TMDb Helper keeps Letterboxd as a percentage (3.9 stars = 78), so /10 shows 7.8.
-LETTERBOXD_FILE = ('resources', 'tmdbhelper', 'lib', 'items', 'database', 'baseview_factories',
+RATINGS_FILE = ('resources', 'tmdbhelper', 'lib', 'items', 'database', 'baseview_factories',
 	'concrete_classes', 'ratings.py')
 LETTERBOXD_STOCK = re.compile(r"""(['"]letterboxd_rating['"]\s*:\s*lambda\s+v\s*:\s*f['"]\{\(v\s*/\s*)20(\):\.1f\}['"]\s*,)[^\n]*""")
 LETTERBOXD_PATCHED = re.compile(r"""['"]letterboxd_rating['"]\s*:\s*lambda\s+v\s*:\s*f['"]\{\(v\s*/\s*10\):\.1f\}['"]""")
@@ -26,6 +26,27 @@ def patch_letterboxd_text(text):
 	new_text, count = LETTERBOXD_STOCK.subn(lambda m: m.group(1) + '10' + m.group(2) + LETTERBOXD_COMMENT, text, count=1)
 	if not count: return text, 'not_found'
 	return new_text, 'patched'
+
+
+# Voter counts also come short (24.5K, 170K, 1.2M) as short_<name>_votes, next to TMDb Helper's own
+# comma_<name>_votes (24,506), for the skin's ratings line.
+SHORT_VOTES_STOCK = re.compile(r"""^([ \t]*)mapped_data\[f(['"])comma_\{k\}\2\]\s*=\s*f(['"])\{v:,d\}\3[^\n]*$""", re.M)
+SHORT_VOTES_LINE = ("mapped_data[f'short_{k}'] = (f'{v / 1e6:.1f}M' if v >= 999500 else f'{v / 1e3:.0f}K' if v >= 99950 "
+	"else f'{v / 1e3:.1f}K' if v >= 1000 else f'{v}').replace('.0M', 'M').replace('.0K', 'K')  # Red Light: short voter counts")
+
+
+def patch_short_votes_text(text):
+	"""Return (new_text, status). status is 'patched', 'already' or 'not_found'."""
+	if "mapped_data[f'short_{k}']" in text: return text, 'already'
+	new_text, count = SHORT_VOTES_STOCK.subn(lambda m: m.group(0) + '\n' + m.group(1) + SHORT_VOTES_LINE, text, count=1)
+	if not count: return text, 'not_found'
+	return new_text, 'patched'
+
+
+PATCHES = (
+	('Letterboxd shown out of 10', RATINGS_FILE, patch_letterboxd_text),
+	('short voter counts', RATINGS_FILE, patch_short_votes_text),
+)
 
 
 def patch_file(path, patcher):
@@ -50,12 +71,16 @@ def tmdbhelper_path():
 	except Exception: return None
 
 
-def apply_tmdbhelper_patches():
-	from modules.kodi_utils import logger, translate_path
-	addon_path = tmdbhelper_path()
-	if not addon_path: return
-	path = os.path.join(translate_path(addon_path), *LETTERBOXD_FILE)
-	status = patch_file(path, patch_letterboxd_text)
-	if status == 'already': return
-	if status == 'patched': return logger('Red Light', 'TMDb Helper patch: Letterboxd now shown out of 10 (applies to TMDb Helper parts started after this)')
-	logger('Red Light', 'TMDb Helper patch: Letterboxd out of 10 not applied (%s)' % status)
+def apply_tmdbhelper_patches(addon_path=None, logger=None):
+	"""Apply every patch to TMDb Helper at addon_path (found through Kodi when not given)."""
+	if logger is None: from modules.kodi_utils import logger
+	if addon_path is None:
+		from modules.kodi_utils import translate_path
+		addon_path = tmdbhelper_path()
+		if not addon_path: return
+		addon_path = translate_path(addon_path)
+	for name, rel_path, patcher in PATCHES:
+		status = patch_file(os.path.join(addon_path, *rel_path), patcher)
+		if status == 'already': continue
+		if status == 'patched': logger('Red Light', 'TMDb Helper patch: %s applied (TMDb Helper parts started after this use it)' % name)
+		else: logger('Red Light', 'TMDb Helper patch: %s not applied (%s)' % (name, status))

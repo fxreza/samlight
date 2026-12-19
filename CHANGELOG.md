@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.15.0.1] - 2026-12-19
+
+- The Arctic Fuse 3 ratings line shows how many people voted after the IMDb, Letterboxd, Trakt and Rotten Tomatoes audience scores, short and faded so the score still reads first: "8.2 24.5K", "7.8 170K", "8.5 1.3K", "98% 2.5K+". A high score from a handful of voters is now easy to spot. Rotten Tomatoes audience counts come as tiers, so 2.5K+ means 2,500 or more.
+- TMDb Helper only gives full counts (24,506), so Red Light adds one line to it for the short form (24.5K, 170K, 1.2M), next to the Letterboxd change from 2.14.0. Both go back in at every Kodi start and right after TMDb Helper is installed or updated.
+- The skin change is made the same way: at every Kodi start and right after Arctic Fuse 3 is installed or updated, Red Light adds it to the skin if it is missing and reloads the skin. It only goes in where the skin's text is exactly as expected; if a skin update changed that part, nothing is written, the ratings line stays as the skin ships it, and the log says "Arctic Fuse patch: voter counts not applied (...)".
+
 ## [2.14.0.1] - 2026-12-19
 
 - Letterboxd ratings show out of 10, like IMDb, Trakt and TMDb, instead of out of 5 stars (3.9 now shows as 7.8). The number comes from TMDb Helper, so Red Light changes that one line in TMDb Helper at every Kodi start and again right after TMDb Helper is installed or updated, which keeps it in place through TMDb Helper updates. If a TMDb Helper update rewrites that code, the change is skipped and logged ("TMDb Helper patch: ...") and Letterboxd shows out of 5 again until Red Light is adjusted. After a TMDb Helper update, ratings on Home may show out of 5 until the next Kodi restart.

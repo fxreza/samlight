@@ -396,6 +396,12 @@ def _apply_tmdbhelper_patches():
 		apply_tmdbhelper_patches()
 	except Exception as e: kodi_utils.logger('TMDbHelperPatch', str(e))
 
+def _apply_arcticfuse_patches():
+	try:
+		from modules.arcticfuse_patch import apply_arcticfuse_patches
+		apply_arcticfuse_patches()
+	except Exception as e: kodi_utils.logger('ArcticFusePatch', str(e))
+
 class AddonXMLCheck:
 	def run(self):
 		kodi_utils.logger('Red Light', 'AddonXMLCheck Service Starting')
@@ -420,6 +426,7 @@ class RedLightMonitor(Monitor):
 		try: AddonXMLCheck().run()
 		except Exception as e: kodi_utils.logger('AddonXMLCheck', str(e))
 		_apply_tmdbhelper_patches()
+		_apply_arcticfuse_patches()
 		try:
 			from caches.settings_cache import service_bootstrap_needed
 			if service_bootstrap_needed():
@@ -446,9 +453,11 @@ class RedLightMonitor(Monitor):
 			kodi_utils.set_property(watched_sync_wake_prop, 'true')
 			kodi_utils.logger('OnNotificationActions', 'UNPAUSING Red Light Services Due to Device Awake')
 		elif method in ('Addon.OnInstalled', 'Addon.OnEnabled'):
-			# A TMDb Helper install or update replaces its files: put Red Light's fixes back at once.
+			# A TMDb Helper or Arctic Fuse 3 install or update replaces its files: put Red Light's fixes back at once.
 			try:
-				if json.loads(data).get('id') == 'plugin.video.themoviedb.helper': _start_daemon(_apply_tmdbhelper_patches)
+				addon_id = json.loads(data).get('id')
+				if addon_id == 'plugin.video.themoviedb.helper': _start_daemon(_apply_tmdbhelper_patches)
+				elif addon_id == 'skin.arctic.fuse.3': _start_daemon(_apply_arcticfuse_patches)
 			except: pass
 		elif method in ('Addon.OnDisabled', 'Addon.OnUninstalled'):
 			try:
