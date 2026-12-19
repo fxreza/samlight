@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.16.0.1] - 2026-12-19
+
+- Red Light's movie and TV show menu (Add to Mona, Mark Watched, Extras, Play Options, list managers, Browse ...) now opens in the Extras window too. Press the menu button (C, right-click or long-press) on a movie or show in Recommended, Related, More Like This, Similar, the year, genre and network rows or the collection. Until now the button did nothing there. Play and the Browse entries close Extras first, so they do not open behind it. The entries and their order are the ones the menu editor set for Red Light's own lists.
+- New Kodi-wide context menu entry "Sam Light" on movies and TV shows that are not Red Light's own items, such as TMDb Helper widgets and lists and other add-ons' lists. It opens the same Red Light menu for that title. Red Light's own items do not get it, as they already have the full menu.
+
 ## [2.15.0.1] - 2026-12-19
 
 - The Arctic Fuse 3 ratings line shows how many people voted after the IMDb, Letterboxd, Trakt and Rotten Tomatoes audience scores, short and faded so the score still reads first: "8.2 24.5K", "7.8 170K", "8.5 1.3K", "98% 2.5K+". A high score from a handful of voters is now easy to spot. Rotten Tomatoes audience counts come as tiers, so 2.5K+ means 2,500 or more.

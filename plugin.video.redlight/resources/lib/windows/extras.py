@@ -74,6 +74,7 @@ class Extras(BaseDialog):
 			self.show_extrainfo(meta)
 		elif action in self.context_actions:
 			focus_id = self.getFocusId()
+			if focus_id in self.items_list_ids: return self.item_context_menu(focus_id)
 			if focus_id == self.cast_id:
 				person_name = self.get_listitem(focus_id).getProperty(self.item_action_dict[focus_id])
 				return people.person_search(person_name)
@@ -673,6 +674,20 @@ class Extras(BaseDialog):
 			self.playback_key: self.playback_key
 		})
 		self.close()
+
+	def item_context_menu(self, focus_id):
+		# The movie or show's own Red Light menu, as in Red Light's lists (Kodi's menu never opens in this window).
+		# Play and anything that opens a list close Extras first, or they would run behind it.
+		from modules.item_menu import choose_item_menu_entry, opens_new_view
+		try: tmdb_id = self.get_listitem(focus_id).getProperty('tmdb_id')
+		except: return
+		command = choose_item_menu_entry(self.media_type, tmdb_id)
+		if not command: return
+		if opens_new_view(command) or 'mode=playback' in command:
+			self.close_all()
+			self.selected = command
+			return self.close()
+		self.execute_code(command)
 
 	def show_plot(self):
 		return self.show_text_media(text=self.plot)
