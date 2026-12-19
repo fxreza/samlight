@@ -390,6 +390,12 @@ class CloudTempMonitor:
 		except: pass
 		return kodi_utils.logger('Red Light', 'CloudTempMonitor Service Finished')
 
+def _apply_tmdbhelper_patches():
+	try:
+		from modules.tmdbhelper_patch import apply_tmdbhelper_patches
+		apply_tmdbhelper_patches()
+	except Exception as e: kodi_utils.logger('TMDbHelperPatch', str(e))
+
 class AddonXMLCheck:
 	def run(self):
 		kodi_utils.logger('Red Light', 'AddonXMLCheck Service Starting')
@@ -413,6 +419,7 @@ class RedLightMonitor(Monitor):
 		except Exception as e: kodi_utils.logger('SyncSettings', str(e))
 		try: AddonXMLCheck().run()
 		except Exception as e: kodi_utils.logger('AddonXMLCheck', str(e))
+		_apply_tmdbhelper_patches()
 		try:
 			from caches.settings_cache import service_bootstrap_needed
 			if service_bootstrap_needed():
@@ -438,6 +445,11 @@ class RedLightMonitor(Monitor):
 			kodi_utils.clear_property(pause_services_prop)
 			kodi_utils.set_property(watched_sync_wake_prop, 'true')
 			kodi_utils.logger('OnNotificationActions', 'UNPAUSING Red Light Services Due to Device Awake')
+		elif method in ('Addon.OnInstalled', 'Addon.OnEnabled'):
+			# A TMDb Helper install or update replaces its files: put Red Light's fixes back at once.
+			try:
+				if json.loads(data).get('id') == 'plugin.video.themoviedb.helper': _start_daemon(_apply_tmdbhelper_patches)
+			except: pass
 		elif method in ('Addon.OnDisabled', 'Addon.OnUninstalled'):
 			try:
 				info = json.loads(data)

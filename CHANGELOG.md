@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.14.0.1] - 2026-12-19
+
+- Letterboxd ratings show out of 10, like IMDb, Trakt and TMDb, instead of out of 5 stars (3.9 now shows as 7.8). The number comes from TMDb Helper, so Red Light changes that one line in TMDb Helper at every Kodi start and again right after TMDb Helper is installed or updated, which keeps it in place through TMDb Helper updates. If a TMDb Helper update rewrites that code, the change is skipped and logged ("TMDb Helper patch: ...") and Letterboxd shows out of 5 again until Red Light is adjusted. After a TMDb Helper update, ratings on Home may show out of 5 until the next Kodi restart.
+
 ## [2.13.2.1] - 2026-12-15
 
 - Playback works again on Kodi 22. 2.13.1 made every Red Light window record its window number by rewriting each window's start-up step when the add-on loaded. Kodi 22 (Python 3.14) does not allow that, so the file holding the sources and progress windows failed to load, no window could open, and pressing play failed with "'NoneType' object has no attribute 'run'" (the Fire TV was not affected). Each window now records its number in its own start-up step instead.
