@@ -1,8 +1,8 @@
 {
   "plugin.video.samlight": {
-    "hash": "103502cd90fae01148b343d64863bd76f5dda7e01a1b278b2939d8ef99d8eca1",
-    "upstream": "2.14.0",
-    "version": "2.14.0.1"
+    "hash": "4c78e4f65511d535ecb789ed7fc348ebd3db35beec7af742eb6cc9c16d9b3f72",
+    "upstream": "2.15.0",
+    "version": "2.15.0.1"
   },
   "repository.samlight": {
     "hash": "c5d78253542586a3ce102a6936811fb6bd69394005fb48e18130032716adfeb5",
